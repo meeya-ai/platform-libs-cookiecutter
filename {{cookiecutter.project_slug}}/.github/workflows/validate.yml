@@ -1,0 +1,105 @@
+name: Test Build CI
+# Controls when the action will run.
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+    branches:
+      - develop
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        python-versions: ['3.12']
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    outputs:
+      package_version: ${{ steps.variables_step.outputs.package_version }}
+      package_name: ${{ steps.variables_step.outputs.package_name }}
+      repo_name: ${{ steps.variables_step.outputs.repo_name }}
+      repo_owner: ${{ steps.variables_step.outputs.repo_owner }}
+      build_number: ${{ steps.variables_step.outputs.build_number }}
+    steps:
+      # Checkout the repository
+      - uses: actions/checkout@v4
+
+      # Setup Python
+      - uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-versions }}
+
+      # Install dependencies including tox, poetry, black, flake8, and isort
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install tox tox-gh-actions poetry black flake8 isort
+
+      # Initialize Poetry
+      - name: Initialize Poetry
+        run: poetry install
+
+      # Declare variables (package version, name, repo details) for later use
+      - name: Declare variables for convenient use
+        id: variables_step
+        run: |
+          echo "repo_owner=${GITHUB_REPOSITORY%/*}" >> $GITHUB_OUTPUT
+          echo "repo_name=${GITHUB_REPOSITORY#*/}" >> $GITHUB_OUTPUT
+          echo "package_name=$(poetry version | awk '{print $1}')" >> $GITHUB_OUTPUT
+          echo "package_version=$(poetry version --short)" >> $GITHUB_OUTPUT
+          echo "build_number=$GITHUB_RUN_NUMBER" >> $GITHUB_OUTPUT
+        shell: bash
+
+      # Run Black to check code formatting
+      - name: Run Black
+        run: black --check .
+
+      # Run isort to check import order
+      - name: Run isort
+        run: isort --check-only .
+
+      # Run Flake8 for linting
+      - name: Run Flake8
+        run: flake8 .
+
+      # Run unit tests using tox
+      - name: Test with tox
+        run: tox
+
+      # Upload coverage information to Codecov
+      - uses: codecov/codecov-action@v3
+        with:
+          fail_ci_if_error: true
+
+  notification:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    # Set the secret as an environment variable so that it can be used in conditions
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      # Get the overall workflow status
+      - uses: martialonline/workflow-status@v2
+        id: check
+
+      # Send a Slack notification when the build succeeds
+      - name: Send Slack notification on success
+        if: ${{ steps.check.outputs.status == 'success' && env.SLACK_WEBHOOK_URL != '' }}
+        uses: rtCamp/action-slack-notify@v2
+        env:
+          SLACK_WEBHOOK_URL: ${{ env.SLACK_WEBHOOK_URL }}
+          SLACK_MESSAGE: "✅ *Build Success:* `${{ needs.test.outputs.package_name }}.${{ needs.test.outputs.package_version }}.dev.${{ needs.test.outputs.build_number }}`\n\n🔹 Commit Message: `${{ github.event.head_commit.message }}`\n🔗 [View Logs](https://github.com/${{ needs.test.outputs.repo_owner }}/${{ needs.test.outputs.repo_name }}/actions)"
+
+      # Send a Slack notification when the build fails
+      - name: Send Slack notification on failure
+        if: ${{ steps.check.outputs.status == 'failure' && env.SLACK_WEBHOOK_URL != '' }}
+        uses: rtCamp/action-slack-notify@v2
+        env:
+          SLACK_WEBHOOK_URL: ${{ env.SLACK_WEBHOOK_URL }}
+          SLACK_COLOR: "#ff0000"
+          SLACK_MESSAGE: "❌ *Build Failure:* `${{ needs.test.outputs.package_name }}.${{ needs.test.outputs.package_version }}.dev.${{ needs.test.outputs.build_number }}`\n\n🔹 Commit Message: `${{ github.event.head_commit.message }}`\n🔗 [View Logs](https://github.com/${{ needs.test.outputs.repo_owner }}/${{ needs.test.outputs.repo_name }}/actions)"

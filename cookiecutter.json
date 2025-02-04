@@ -1,0 +1,14 @@
+{
+  "full_name": "",
+  "email": "",
+  "github_username": "",
+  "project_name": "Python Boilerplate",
+  "project_slug": "{{ cookiecutter.project_name.lower().replace(' ', '_').replace('-', '_') }}",
+  "repo_url": "",
+  "project_short_description": "Meeya Python Project",
+  "version": "0.0.1",
+  "use_pytest": "y",
+  "command_line_interface": ["Fire", "No command-line interface"],
+  "init_dev_env": "y",
+  "_copy_without_render": ["docs/history.md", "docs/contributing.md", "docs/authors.md", "docs/index.md", ".github/workflows/*.yml", ".docstring.tpl"]
+}
