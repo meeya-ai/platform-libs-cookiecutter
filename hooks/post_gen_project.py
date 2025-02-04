@@ -26,29 +26,7 @@ async def execute(*args, cwd=None):
 def init_git():
     # workaround for issue #1
     if not os.path.exists(os.path.join(PROJECT_DIRECTORY, ".git")):
-        execute(
-            "git",
-            "config",
-            "--system",
-            "init.defaultBranch",
-            "main",
-            cwd=PROJECT_DIRECTORY,
-        )
-        execute("git", "init", cwd=PROJECT_DIRECTORY)
-        execute(
-            "git",
-            "config",
-            "user.name",
-            "{{ cookiecutter.full_name }}",
-            cwd=PROJECT_DIRECTORY,
-        )
-        execute(
-            "git",
-            "config",
-            "user.email",
-            "{{ cookiecutter.email }}",
-            cwd=PROJECT_DIRECTORY,
-        )
+        raise Exception("git is not initialized in the project directory... run `git flow init` first.")
 
 
 def init_dev():
@@ -105,17 +83,10 @@ def init_dev():
 
 if __name__ == "__main__":
     colorama.init()
-
-    if "{{ cookiecutter.create_author_file }}" != "y":
-        remove_file("AUTHORS.md")
-        remove_file("docs/authors.md")
-
+    
     if "no" in "{{ cookiecutter.command_line_interface|lower }}":
         cli_file = os.path.join("{{ cookiecutter.project_slug }}", "cli.py")
         remove_file(cli_file)
-
-    if "Not open source" == "{{ cookiecutter.open_source_license }}":
-        remove_file("LICENSE")
 
     try:
         init_git()
